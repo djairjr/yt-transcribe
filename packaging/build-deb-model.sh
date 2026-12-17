@@ -62,8 +62,9 @@ Description: Parakeet TDT 0.6B v3 pt-BR ONNX weights for yt-transcribe
  Weights are CC-BY-4.0; see /usr/share/doc/yt-transcribe-model/README.
 EOF
 
-# zstd: fp32 weights barely compress, and xz over 2.5 GB takes minutes for a few percent.
-dpkg-deb --root-owner-group -Zzstd -z3 --build "$STAGE" "$PKG.deb"
+# xz, not zstd: dpkg before 1.21.18 (Ubuntu 22.04 ships 1.21.1) cannot read a zstd .deb. fp32
+# weights barely compress, so a light level costs little size and keeps the build to minutes.
+dpkg-deb --root-owner-group -Zxz -z3 --build "$STAGE" "$PKG.deb"
 echo "== built =="
 ls -la "$PKG.deb"
 dpkg-deb --info "$PKG.deb" | head -14
