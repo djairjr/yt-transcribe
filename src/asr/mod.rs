@@ -24,7 +24,10 @@ pub const CHUNK_SECONDS: usize = 240;
 
 /// The model every ASR run here goes through. Recorded on the job, because "which model produced
 /// this" is part of what a transcript is.
-pub const MODEL_ID: &str = "parakeet-tdt-0.6b-v3-onnx";
+///
+/// This is the pt-BR fine-tune (TAGARELA) of Parakeet TDT 0.6B v3, not the stock weights: a run
+/// recorded under another id is not resumed (see `run::partial_from_other_model`).
+pub const MODEL_ID: &str = "parakeet-tdt-0.6b-v3-ptbr-tagarela-onnx";
 
 /// What a run produced.
 ///

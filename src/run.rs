@@ -41,6 +41,18 @@ pub struct Outcome {
     pub txt: PathBuf,
 }
 
+/// True when the last run was an ASR run that stopped part-way under a different model than the one
+/// in use now (the stock weights, before the pt-BR fine-tune replaced them).
+///
+/// Resuming such a run would append blocks from one model to blocks from another and record the
+/// result under the new model's name, so it starts again instead. A FINISHED run is complete work
+/// and stays as it is, under the model its record names.
+fn partial_from_other_model(prior: Option<&Task>) -> bool {
+    prior.is_some_and(|t| {
+        t.output_kind == "asr" && t.state != "finished" && t.model.as_deref() != Some(asr::MODEL_ID)
+    })
+}
+
 /// Transcribe `source` (a path, a YouTube URL, or any http(s) media URL) into `opts.dir`.
 ///
 /// `cancel` is consulted between ASR blocks: setting it stops the run with the finished blocks
@@ -68,7 +80,8 @@ pub fn transcribe(
     // anything, and a run after a Ctrl-C stayed `cancelled` forever.
     let reset = opts.force
         || (opts.force_transcribe && prior_captions)
-        || (prior_captions && !prior_finished);
+        || (prior_captions && !prior_finished)
+        || partial_from_other_model(prior.as_ref());
     if reset {
         let _ = std::fs::remove_file(&cues_path);
     }
@@ -399,4 +412,45 @@ fn transcribe_pcm(
         task.state = "cancelled".to_string();
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn asr_run(state: &str, model: Option<&str>) -> Task {
+        Task {
+            output_kind: "asr".into(),
+            state: state.into(),
+            model: model.map(str::to_owned),
+            ..Task::default()
+        }
+    }
+
+    #[test]
+    fn a_partial_run_from_the_stock_weights_is_not_resumed() {
+        let stock = asr_run("cancelled", Some("parakeet-tdt-0.6b-v3-onnx"));
+        assert!(partial_from_other_model(Some(&stock)));
+        // A record written before the model was recorded at all is just as unknown.
+        assert!(partial_from_other_model(Some(&asr_run("failed", None))));
+    }
+
+    #[test]
+    fn a_partial_run_from_the_current_model_is_resumed() {
+        let same = asr_run("cancelled", Some(asr::MODEL_ID));
+        assert!(!partial_from_other_model(Some(&same)));
+    }
+
+    #[test]
+    fn finished_work_and_other_kinds_of_run_are_left_alone() {
+        let finished = asr_run("finished", Some("parakeet-tdt-0.6b-v3-onnx"));
+        assert!(!partial_from_other_model(Some(&finished)));
+        let captions = Task {
+            output_kind: "captions".into(),
+            state: "cancelled".into(),
+            ..Task::default()
+        };
+        assert!(!partial_from_other_model(Some(&captions)));
+        assert!(!partial_from_other_model(None));
+    }
 }
