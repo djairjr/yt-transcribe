@@ -36,18 +36,18 @@ Prebuilt binaries are on the
 | Asset | What it is |
 |-------|------------|
 | `yt-transcribe_<ver>_amd64.deb` | The program and the user systemd unit (Linux x86-64). Installs `/usr/bin/yt-transcribe`. ~19 MB |
-| `yt-transcribe-model_<ver>_all.deb` | Parakeet TDT 0.6B v3 ONNX weights (int8). Installs to `/usr/share/yt-transcribe/models/tdt/`. ~432 MB |
+| `yt-transcribe-model_<ver>_all.deb` | Parakeet TDT 0.6B v3 pt-BR fine-tune, ONNX fp32. Installs to `/usr/share/yt-transcribe/models/tdt/`. ~2.4 GB |
 | `<package>.sha256` | The checksum of each of the two |
 
 The Windows build is not published as an asset; the recipe is under *Building from
 source*.
 
 ```bash
-sudo dpkg -i yt-transcribe_0.2.4_amd64.deb
-sudo dpkg -i yt-transcribe-model_0.2.0_all.deb   # only if you need ASR. The model package
+sudo dpkg -i yt-transcribe_0.2.6_amd64.deb
+sudo dpkg -i yt-transcribe-model_0.3.0_all.deb   # only if you need ASR. The model package
                                                  # version tracks the weights, not the program.
 
-sha256sum -c yt-transcribe_0.2.4_amd64.deb.sha256   # optional, against the published checksum
+sha256sum -c yt-transcribe_0.2.6_amd64.deb.sha256   # optional, against the published checksum
 ```
 
 The program package also installs the systemd **user** unit, so the MCP server is one command away:
@@ -104,8 +104,13 @@ what genuinely needs it. Here the model is called in this process, from weights 
 registry, the resume, the captions-before-ASR ladder — is what makes a local model usable in
 practice instead of a demo.
 
-Sibling project: [**rustranslator**](https://github.com/djairjr/rustranslator) — the same shape for
-markdown translation, where the local model writes and a cloud model reviews only the residue.
+Sibling projects, built on the same pattern:
+
+- [**rustranslator**](https://github.com/djairjr/rustranslator) — the same shape for markdown
+  translation, where the local model writes and a cloud model reviews only the residue.
+- [**ocr-rust**](https://github.com/djairjr/ocr-rust) — what a PDF says, as text with page numbers:
+  the text layer where it is good, Tesseract OCR where it is not, from one self-contained binary or
+  one MCP call.
 
 ## How it works
 
@@ -505,10 +510,10 @@ licensed, so someone who only wants the binary should not have to pull them:
 
 ```bash
 bash packaging/build-deb.sh          # yt-transcribe_<ver>_amd64.deb        (~19 MB)
-bash packaging/build-deb-model.sh    # yt-transcribe-model_<ver>_all.deb    (~432 MB)
+bash packaging/build-deb-model.sh    # yt-transcribe-model_<ver>_all.deb    (~2.4 GB)
 
-sudo dpkg -i yt-transcribe_0.2.4_amd64.deb
-sudo dpkg -i yt-transcribe-model_0.2.0_all.deb   # optional, needs the model; its version tracks
+sudo dpkg -i yt-transcribe_0.2.6_amd64.deb
+sudo dpkg -i yt-transcribe-model_0.3.0_all.deb   # optional, needs the model; its version tracks
                                                  # the weights, not the program
 
 systemctl --user enable --now yt-transcribe      # the MCP server, on 127.0.0.1:9730
@@ -517,7 +522,7 @@ systemctl --user enable --now yt-transcribe      # the MCP server, on 127.0.0.1:
 | Package | Contents | Installs to |
 |---------|----------|-------------|
 | `yt-transcribe` | the binary, the user systemd unit, and the docs below | `/usr/bin/yt-transcribe`, `/usr/lib/systemd/user/yt-transcribe.service`, `/usr/share/doc/yt-transcribe/` |
-| `yt-transcribe-model` | Parakeet TDT 0.6B v3 ONNX (int8), `vocab.txt`, and a README recording its source and CC-BY-4.0 license | `/usr/share/yt-transcribe/models/tdt/`, `/usr/share/doc/yt-transcribe-model/` |
+| `yt-transcribe-model` | Parakeet TDT 0.6B v3 pt-BR fine-tune (ONNX fp32), `vocab.txt`, and a README recording its source and CC-BY-4.0 license | `/usr/share/yt-transcribe/models/tdt/`, `/usr/share/doc/yt-transcribe-model/` |
 
 What the program package puts in `/usr/share/doc/yt-transcribe/`: this README, `LICENSE` (MIT, for the
 code), and `copyright` — the Debian machine-readable file naming the terms of everything the binary
@@ -593,6 +598,14 @@ The code here is MIT — see `LICENSE`.
   over time.
 - **Caption tracks come from the `ios` client** in this build; other clients
   either omit them or hand out a timedtext URL that returns an empty body.
+- **Language mixing in pt-BR.** The stock Parakeet TDT 0.6B v3 takes no language hint (it detects
+  the language per utterance) and was trained mostly on European Portuguese, so spontaneous Brazilian
+  speech can come out partly in English. Measured on a 39-minute pt-BR recording: 27 stray English
+  words and dropped phrases with the stock weights (int8 and fp32 alike), none with the pt-BR
+  fine-tune `alefiury/parakeet-tdt-0.6b-v3-ptBR-TAGARELA-onnx` (CC-BY-4.0, same ONNX layout), which is
+  what `yt-transcribe-model` now ships (fp32). Its output keeps hesitations ("eh", "né") and spells
+  numbers out; punctuation is sparser than the stock model's. For other languages, point `--model`
+  at the stock weights.
 - **ASR language coverage.** Parakeet TDT 0.6B v3 covers 25 European
   languages with automatic language detection; a language outside that set
   degrades. Music is not speech and transcribes poorly.
