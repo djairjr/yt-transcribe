@@ -82,7 +82,11 @@ pub fn transcribe_pcm16k(
             audio,
             pcm::PCM_SAMPLE_RATE as u32,
             1,
-            Some(TimestampMode::Sentences),
+            // Word-level: where a cue ends is the caller's decision (see
+            // `output::cues_from_words`), not the model's. `Sentences` was tried first and left a
+            // whole 240-second block as one token whenever the speaker never paused long enough
+            // for the model to predict a full stop -- which produced 4-minute "subtitles".
+            Some(TimestampMode::Words),
         )?;
 
         // Shift the block onto the whole timeline before anything else looks at it: this is what
