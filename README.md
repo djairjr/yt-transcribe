@@ -84,6 +84,13 @@ Three consequences follow from that purpose, and they are why the code looks the
   the very thing it needs in order to answer.
 - **Every cue carries its time**, so an answer can point at the video instead of talking about the
   text in the abstract.
+- **A cue is sized to be read.** The model is asked for **word-level** timestamps and the program
+  decides where a subtitle line ends: at a pause longer than 0.9 s (once the line holds at least 24
+  characters), or when it reaches 84 characters, or 8.5 seconds. Sentence mode was tried first and
+  is not enough — a speaker who never pauses long enough gives the model no sentence boundary to
+  predict, and a whole 240-second block then lands as a single cue. Three of them across eight
+  minutes is not a subtitle; it is a wall of text with a timecode. The words and their times stay
+  the model's; only the boundaries between cues are the program's decision.
 - **The transcript lives in a registry** (`<name>.cues.jsonl`), written as the work happens, so an
   interrupted run resumes instead of starting over.
 

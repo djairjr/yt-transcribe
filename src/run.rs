@@ -11,7 +11,7 @@ use crate::asr;
 use crate::audio::pcm;
 use crate::ingest;
 use crate::ingest::cookies::Jar;
-use crate::output::{Cue, cues as registry};
+use crate::output::{self, Cue, cues as registry};
 use crate::task::{self, Task};
 use std::error::Error;
 use std::path::{Path, PathBuf};
@@ -390,7 +390,7 @@ fn transcribe_pcm(
         from_chunk,
         cancel,
         &mut |chunk, tokens| {
-            let block: Vec<Cue> = tokens.iter().map(|t| Cue::from_token(t, chunk)).collect();
+            let block: Vec<Cue> = output::cues_from_words(tokens, chunk);
             registry::append(&cues_path, &block)?;
             // The record follows the work, so a `status` from another session sees this block
             // before the next one starts.
